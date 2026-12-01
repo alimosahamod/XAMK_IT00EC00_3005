@@ -42,15 +42,15 @@ export function HealthStatus() {
   return (
     <div
       id="health-badge"
-      className="flex items-center gap-3 rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-800/70"
+      className="flex items-center gap-2 text-sm text-muted"
     >
       <Dot ok={apiOk} pending={state === 'loading'} />
-      <span className="font-medium text-slate-700 dark:text-slate-200">
+      <span>
         API {state === 'loading' ? '…' : apiOk ? 'ok' : 'down'}
       </span>
-      <span className="h-4 w-px bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
+      <span className="ml-2" aria-hidden="true" />
       <Dot ok={dbOk} pending={state === 'loading'} />
-      <span className="font-medium text-slate-700 dark:text-slate-200">
+      <span>
         DB {state === 'loading' ? '…' : dbOk ? 'ok' : 'fail'}
       </span>
     </div>
@@ -59,13 +59,13 @@ export function HealthStatus() {
 
 function Dot({ ok, pending }: { ok: boolean; pending: boolean }) {
   const color = pending
-    ? 'bg-amber-400'
+    ? 'bg-pill-warning-ink'
     : ok
-      ? 'bg-emerald-500'
-      : 'bg-rose-500'
+      ? 'bg-positive'
+      : 'bg-negative'
   return (
     <span
-      className={`inline-block h-2.5 w-2.5 rounded-full ${color}`}
+      className={`inline-block h-2 w-2 rounded-full ${color}`}
       aria-hidden="true"
     />
   )

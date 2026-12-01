@@ -12,8 +12,8 @@ import {
 
 // Farbe der Empfehlung: irrigate faellt auf, wait bleibt ruhig.
 const actionStyles: Record<string, string> = {
-  irrigate: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
-  wait: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  irrigate: 'pill-warning',
+  wait: 'pill-neutral',
 }
 
 /**
@@ -98,28 +98,25 @@ export function StrategyPanel() {
   return (
     <section
       id="automation"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      className="panel"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Automation</h2>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          Phase 6 · Strategy
-        </span>
+      <div className="panel-head">
+        <h2 className="panel-title">Automation</h2>
+        <span className="panel-tag">Phase 6 · Strategy</span>
       </div>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Pick an irrigation strategy per location. Evaluate uses the saved strategy,
-        the latest moisture reading and the zone thresholds.
+      <p className="panel-note">
+        One irrigation strategy per location, evaluated against the latest moisture reading and the zone thresholds.
       </p>
 
-      <div className="mt-4 flex flex-col gap-3 text-sm">
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">Location id</span>
+      <div className="mt-4 flex flex-col gap-4">
+        <label className="flex flex-col gap-2">
+          <span className="label">Location id</span>
           <div className="flex gap-2">
             <input
               value={locationId}
               onChange={(e) => setLocationId(e.target.value)}
               placeholder="from the configuration card"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
+              className="input min-w-0 flex-1 font-mono"
             />
             <SecondaryButton onClick={handleLoad} disabled={busy}>
               Load
@@ -127,13 +124,13 @@ export function StrategyPanel() {
           </div>
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">Strategy</span>
+        <label className="flex flex-col gap-2">
+          <span className="label">Strategy</span>
           <div className="flex gap-2">
             <select
               value={strategyKey}
               onChange={(e) => setStrategyKey(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+              className="input min-w-0 flex-1"
             >
               {keys.map((key) => (
                 <option key={key} value={key}>
@@ -144,20 +141,20 @@ export function StrategyPanel() {
             <button
               onClick={handleSave}
               disabled={busy || !strategyKey}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="btn btn-secondary"
             >
               Save
             </button>
           </div>
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">Moisture sensor</span>
+        <label className="flex flex-col gap-2">
+          <span className="label">Moisture sensor</span>
           <div className="flex gap-2">
             <select
               value={sensorId}
               onChange={(e) => setSensorId(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+              className="input min-w-0 flex-1"
             >
               <option value="">Choose a sensor…</option>
               {sensors.map((sensor) => (
@@ -175,35 +172,29 @@ export function StrategyPanel() {
         <button
           onClick={handleEvaluate}
           disabled={busy}
-          className="rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-300"
+          className="btn btn-secondary w-full"
         >
           {busy ? 'Working…' : 'Evaluate'}
         </button>
       </div>
 
       {message && (
-        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+        <p className="mt-3 rounded-md bg-raised px-3 py-2 text-sm text-ink">
           {message}
         </p>
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p className="error-box">
           {error}
         </p>
       )}
 
       {result && (
-        <div className="mt-3 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
+        <div className="mt-3 rounded-md bg-raised/60 p-3">
           <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
-                actionStyles[result.action] ?? actionStyles.wait
-              }`}
-            >
-              {result.action}
-            </span>
-            <span className="text-xs text-slate-500">strategy: {result.strategy_key}</span>
+            <span className={`pill ${actionStyles[result.action] ?? actionStyles.wait}`}>{result.action}</span>
+            <span className="text-sm text-muted">with {result.strategy_key}</span>
           </div>
           <p className="mt-2">{result.reason}</p>
         </div>
@@ -223,7 +214,7 @@ function SecondaryButton({ onClick, disabled, children }: SecondaryButtonProps) 
     <button
       onClick={onClick}
       disabled={disabled}
-      className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+      className="btn btn-ghost"
     >
       {children}
     </button>

@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchLatestReading, readSensor, type ReadingDto } from '../../services/api'
+import { getRealtimeStatus, subscribeRealtime, subscribeStatus } from '../../services/realtime'
 
-// Badge-Farbe je Adapter, damit Simulation und Vendor sofort unterscheidbar sind.
+// Phase 5 Fallback: nur wenn der WebSocket NICHT verbunden ist, wird gepollt.
+const POLL_MS = 5000
+
+// Quelle als neutrales Pill: welcher Adapter / Transport den Wert geliefert hat.
 const sourceStyles: Record<string, string> = {
-  simulation: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
-  vendor: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  simulation: 'pill-neutral',
+  vendor: 'pill-neutral',
+  http: 'pill-neutral',
+  mqtt: 'pill-neutral',
 }
 
 export function SensorReadingPanel({ sensorId }: { sensorId: string }) {
@@ -12,6 +18,28 @@ export function SensorReadingPanel({ sensorId }: { sensorId: string }) {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const live = useSyncExternalStore(subscribeStatus, getRealtimeStatus) === 'connected'
+
+  // Phase 12: reading.created vom WebSocket ersetzt den Wert direkt in der Karte.
+  useEffect(
+    () =>
+      subscribeRealtime((event) => {
+        const payload = event.payload as ReadingDto
+        if (event.type === 'reading.created' && payload.device_id === sensorId) setReading(payload)
+      }),
+    [sensorId],
+  )
+
+  // Socket verbunden -> kein Poll. Socket down -> Phase-5-Poll laeuft wieder.
+  useEffect(() => {
+    if (live) return
+    const timer = setInterval(() => {
+      fetchLatestReading(sensorId)
+        .then((latest) => latest && setReading(latest))
+        .catch(() => {})
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [live, sensorId])
 
   // Nach einem Refresh kommt der Wert aus der DB, nicht aus altem React-State.
   useEffect(() => {
@@ -44,43 +72,41 @@ export function SensorReadingPanel({ sensorId }: { sensorId: string }) {
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto sm:flex-none sm:flex-nowrap">
       {loading ? (
-        <span className="text-xs text-slate-400">Loading reading…</span>
+        <span className="text-sm text-muted">Loading…</span>
       ) : reading ? (
         <>
-          <span className="font-mono text-sm font-semibold">
-            {reading.value} {reading.unit}
-          </span>
+          {/* key = Messzeit: jeder neue Wert spielt das kurze Aufleuchten neu ab. */}
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              sourceStyles[reading.source] ??
-              'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-            }`}
+            key={reading.recorded_at}
+            className="live-tick num rounded px-1 text-lg font-medium text-data sm:w-28 sm:text-right"
           >
+            {formatValue(reading.value, reading.unit)}
+            <span className="ml-1 text-sm font-normal text-muted">{reading.unit}</span>
+          </span>
+          <span className={`pill justify-center sm:w-20 ${sourceStyles[reading.source] ?? 'pill-neutral'}`}>
             {reading.source}
           </span>
-          <span className="text-xs text-slate-400">
+          <span className="num text-sm text-muted sm:w-16 sm:text-right">
             {new Date(reading.recorded_at).toLocaleTimeString()}
           </span>
         </>
       ) : (
-        <span className="text-xs text-slate-400">No reading yet</span>
+        <span className="text-sm text-muted sm:w-[17rem] sm:text-right">No reading yet</span>
       )}
 
-      <button
-        onClick={handleRead}
-        disabled={busy}
-        className="ml-auto rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-300"
-      >
+      <button onClick={handleRead} disabled={busy} className="btn btn-ghost btn-sm ml-auto sm:ml-0 sm:w-24">
         {busy ? 'Reading…' : 'Read now'}
       </button>
 
-      {error && (
-        <p className="w-full rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <p className="error-box w-full">{error}</p>}
     </div>
   )
+}
+
+// Feste Nachkommastellen je Einheit: Feuchte 3, Licht ganze Lux mit Tausendertrennung.
+function formatValue(value: number, unit: string): string {
+  if (unit === 'lux') return Math.round(value).toLocaleString('en-US')
+  return value.toFixed(3)
 }

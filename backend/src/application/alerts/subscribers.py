@@ -1,6 +1,7 @@
 from domain.events.bus import EventBus
 from domain.events.events import (
     ActuatorStateChanged,
+    AlertCreated,
     CommandFailed,
     ReadingCreated,
     ThresholdCrossed,
@@ -46,10 +47,13 @@ class AlertPersistenceSubscriber:
 
     Einzige Stelle, die AlertRepository benutzt. location_id und zone_id
     kommen 1:1 aus dem Event (also vom Geraet, oder None).
+    Phase 12: nach dem Insert publiziert er `AlertCreated`, damit der
+    Dashboard-WebSocket den Alarm pushen kann, ohne selbst zu schreiben.
     """
 
-    def __init__(self, alerts: AlertRepository):
+    def __init__(self, alerts: AlertRepository, bus: EventBus):
         self._alerts = alerts
+        self._bus = bus
 
     def on_threshold(self, event: ThresholdCrossed) -> None:
         self._insert(event, "warning", "Moisture below zone low")
@@ -65,11 +69,23 @@ class AlertPersistenceSubscriber:
         self._insert(event, "critical", "Actuator entered error")
 
     def _insert(self, event: ThresholdCrossed | CommandFailed | ActuatorStateChanged, severity: str, message: str) -> None:
-        self._alerts.add(
+        row = self._alerts.add(
             event_type=event.event_type,
             severity=severity,
             message=message,
             device_id=event.device_id,
             location_id=event.location_id,
             zone_id=event.zone_id,
+        )
+        self._bus.publish(
+            AlertCreated(
+                id=row.id,
+                severity=row.severity,
+                message=row.message,
+                alert_type=row.event_type,
+                device_id=row.device_id,
+                location_id=row.location_id,
+                zone_id=row.zone_id,
+                created_at=row.created_at,
+            )
         )

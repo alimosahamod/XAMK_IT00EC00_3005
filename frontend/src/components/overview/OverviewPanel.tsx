@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { fetchOverview, type LocationOverviewDto } from '../../services/api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { fetchOverview, type LocationOverviewDto, type ReadingDto } from '../../services/api'
+import { subscribeRealtime } from '../../services/realtime'
 
 /**
  * Uebersicht eines Standorts.
@@ -12,6 +13,24 @@ export function OverviewPanel() {
   const [overview, setOverview] = useState<LocationOverviewDto | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  // Phase 12: reading.created aktualisiert den passenden Messwert der Uebersicht direkt.
+  useEffect(
+    () =>
+      subscribeRealtime((event) => {
+        if (event.type !== 'reading.created') return
+        const r = event.payload as ReadingDto
+        setOverview((current) =>
+          current && {
+            ...current,
+            latest_readings: current.latest_readings.map((x) =>
+              x.device_id === r.device_id ? { ...x, value: r.value, unit: r.unit, recorded_at: r.recorded_at } : x,
+            ),
+          },
+        )
+      }),
+    [],
+  )
 
   async function load() {
     if (!locationId.trim()) {
@@ -31,95 +50,79 @@ export function OverviewPanel() {
   }
 
   return (
-    <section
-      id="overview"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-    >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Overview</h2>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          Phase 7 · Facade
-        </span>
+    <section id="overview" className="panel">
+      <div className="panel-head">
+        <h2 className="panel-title">Overview</h2>
+        <span className="panel-tag">Phase 7 · Facade</span>
       </div>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        One request shows devices, latest readings, strategy and recommendation.
-      </p>
+      <p className="panel-note">Devices, latest readings, strategy and recommendation of one location, in one request.</p>
 
-      <div className="mt-4 flex gap-2 text-sm">
+      <div className="mt-3 flex gap-2">
         <input
           value={locationId}
           onChange={(e) => setLocationId(e.target.value)}
           placeholder="location id"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
+          aria-label="Location id"
+          className="input min-w-0 flex-1 font-mono"
         />
-        <button
-          onClick={load}
-          disabled={busy}
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-        >
+        <button onClick={load} disabled={busy} className="btn btn-secondary">
           {busy ? 'Loading…' : overview ? 'Refresh' : 'Load'}
         </button>
       </div>
 
-      {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <p className="error-box">{error}</p>}
 
       {overview && (
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <Card title="Location">{overview.location.name}</Card>
-          <Card title="Devices">
-            {overview.device_counts.sensor} sensors · {overview.device_counts.actuator} actuators
-          </Card>
-          <Card title="Strategy">{overview.strategy_key ?? 'none'}</Card>
-          <Card title="Recommendation">
-            {overview.last_recommendation ? (
-              <>
-                <span className="font-semibold uppercase">
-                  {overview.last_recommendation.action}
-                </span>
-                <span className="mt-1 block text-xs text-slate-500">
-                  {overview.last_recommendation.reason}
-                </span>
-              </>
-            ) : (
-              'not ready yet'
-            )}
-          </Card>
-          <div className="col-span-2">
-            <Card title="Latest readings">
-              {overview.latest_readings.length === 0 ? (
-                'No readings yet'
+        <>
+          <dl className="mt-3 rounded-md bg-raised/60 px-3 py-1">
+            <Row label="Location">{overview.location.name}</Row>
+            <Row label="Devices">
+              <span className="num">
+                {overview.device_counts.sensor ?? 0} sensors · {overview.device_counts.actuator ?? 0} actuators
+              </span>
+            </Row>
+            <Row label="Strategy">{overview.strategy_key ?? <span className="text-muted">—</span>}</Row>
+            <Row label="Recommendation">
+              {overview.last_recommendation ? (
+                <span title={overview.last_recommendation.reason}>{overview.last_recommendation.action}</span>
               ) : (
-                <ul className="space-y-1">
-                  {overview.latest_readings.map((r) => (
-                    <li key={r.device_id} className="flex justify-between gap-2 text-xs">
-                      <span className="font-mono">{r.device_id.slice(0, 8)}</span>
-                      <span>
-                        {r.value} {r.unit}
-                      </span>
-                      <span className="text-slate-500">
-                        {new Date(r.recorded_at).toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <span className="text-muted">not ready yet</span>
               )}
-            </Card>
-          </div>
-        </div>
+            </Row>
+          </dl>
+          {overview.last_recommendation && (
+            <p className="mt-2 text-sm text-muted">{overview.last_recommendation.reason}</p>
+          )}
+
+          <h3 className="mt-4 text-sm font-medium">Latest readings</h3>
+          {overview.latest_readings.length === 0 ? (
+            <p className="empty-box mt-2">No readings at this location yet.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-rule">
+              {overview.latest_readings.map((r) => (
+                <li key={r.device_id} className="flex items-center gap-3 py-2">
+                  <span className="font-mono text-xs text-muted">{r.device_id.slice(0, 8)}</span>
+                  <span className="num ml-auto text-data">
+                    {r.value} <span className="text-muted">{r.unit}</span>
+                  </span>
+                  <span className="num w-20 text-right text-xs text-muted">
+                    {new Date(r.recorded_at).toLocaleTimeString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   )
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-      <div className="text-xs font-medium text-slate-500">{title}</div>
-      <div className="mt-1">{children}</div>
+    <div className="flex h-8 items-center justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd className="truncate text-right">{children}</dd>
     </div>
   )
 }

@@ -105,6 +105,36 @@ class DeviceRepository:
         )
         return {role: count for role, count in self._db.execute(stmt)}
 
+    # --- Phase 12: Sampler und Sampling-Konfiguration --------------------
+
+    def list_tracked_simulation_sensors(self) -> list[Device]:
+        """Nur Sensoren, die der SimulationSampler lesen darf (http/mqtt posten selbst)."""
+        stmt = select(DeviceRow).where(
+            DeviceRow.role == "sensor",
+            DeviceRow.device_family == "simulation",
+            DeviceRow.protocol == "simulation",
+            DeviceRow.tracking_enabled.is_(True),
+        )
+        return [self._to_device(row) for row in self._db.execute(stmt).scalars()]
+
+    def update_sampling(
+        self,
+        device_id: UUID,
+        sampling_interval_seconds: int | None,
+        tracking_enabled: bool | None,
+    ) -> Device | None:
+        """Aendert nur die zwei Spalten, die GET .../sampling liefert. None = unveraendert."""
+        row = self._db.get(DeviceRow, device_id)
+        if row is None:
+            return None
+        if sampling_interval_seconds is not None:
+            row.sampling_interval_seconds = sampling_interval_seconds
+        if tracking_enabled is not None:
+            row.tracking_enabled = tracking_enabled
+        self._db.commit()
+        self._db.refresh(row)
+        return self._to_device(row)
+
     # --- Mapping ----------------------------------------------------------
 
     @staticmethod
@@ -118,6 +148,8 @@ class DeviceRepository:
             location_id=device.location_id,
             zone_id=device.zone_id,
             tracking_enabled=device.tracking_enabled,
+            protocol=device.protocol,
+            sampling_interval_seconds=device.sampling_interval_seconds,
         )
         # Phase 8: ein neuer Aktuator bekommt sofort seine Zustandszeile,
         # im selben Commit wie das Geraet selbst.
@@ -139,6 +171,8 @@ class DeviceRepository:
             location_id=row.location_id,
             zone_id=row.zone_id,
             tracking_enabled=row.tracking_enabled,
+            protocol=row.protocol,
+            sampling_interval_seconds=row.sampling_interval_seconds,
         )
 
     @staticmethod

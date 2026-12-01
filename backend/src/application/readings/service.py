@@ -8,6 +8,7 @@ from domain.devices.errors import DeviceNotFoundError
 from domain.events.bus import EventBus
 from domain.events.events import ReadingCreated
 from domain.sensors.ports import SensorPort
+from domain.sensors.reading import Reading
 from infrastructure.persistence.device_repository import DeviceRepository
 from infrastructure.persistence.reading_repository import ReadingRepository
 
@@ -21,6 +22,7 @@ class ReadingService:
 
     Phase 11: einziger Ingest-Pfad und damit einziger Publisher von
     `reading.created`. Er kennt nur den EventBus, keine Alarme.
+    Phase 12: Sampler, Device-HTTP und MQTT laufen alle hier durch.
     """
 
     def __init__(
@@ -36,9 +38,22 @@ class ReadingService:
         self._bus = bus
 
     def take_reading(self, device_id: UUID) -> ReadingDto:
+        """Manuelles "Read now" und SimulationSampler: Adapter liest, dann Ingest."""
         device = self._load_device(device_id)
         port = self._select_adapter(device)
         reading = port.read(device)  # SensorReadError geht unveraendert weiter
+        return self._store_and_publish(device, reading)
+
+    def ingest(self, reading: Reading) -> ReadingDto:
+        """Phase 12: bereits uebersetzter Messwert (Device-HTTP oder MQTT).
+
+        Der Aufrufer hat den Payload schon mit dem Translator in einen Reading
+        verwandelt. Unbekanntes Geraet -> DeviceNotFoundError.
+        """
+        device = self._load_device(reading.device_id)
+        return self._store_and_publish(device, reading)
+
+    def _store_and_publish(self, device: Device, reading: Reading) -> ReadingDto:
         stored = self._readings.insert(reading)
 
         # Erst NACH dem Speichern publizieren, und nur wenn das Geraet getrackt wird.

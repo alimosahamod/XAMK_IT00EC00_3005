@@ -1,4 +1,129 @@
 @import "tailwindcss";
 
 /* Smart Greenhouse — Tailwind v4 is the single source of styling.
-   No per-component CSS files; all UI uses Tailwind utility classes. */
+   Style: "achromatic ledger". The chrome holds no colour; the one data hue (moss green)
+   marks the live sensor values, and the ground is a pale sage from the greenhouse. */
+
+@theme {
+  --font-sans: "Geist", Inter, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace; /* IDs only */
+
+  --color-ground: #f2f5f2; /* sage: the greenhouse's own ground */
+  --color-surface: #ffffff;
+  --color-raised: #eeeeee;
+  --color-active: #e5e5e5;
+  --color-border: #e6e6e6;
+  --color-rule: #f0f0f0;
+  --color-control: #d4d4d4;
+  --color-ink: #0a0a0a;
+  --color-muted: #6b6b6b;
+  --color-primary: #141414;
+  --color-data: #2f6b3a; /* the one data hue: live readings */
+  --color-positive: #2e7d32;
+  --color-negative: #c4242a;
+  --color-pill-positive-bg: #dcfae5;
+  --color-pill-positive-ink: #04250e;
+  --color-pill-negative-bg: #ffedea;
+  --color-pill-negative-ink: #831c1e;
+  --color-pill-warning-bg: #fffbeb;
+  --color-pill-warning-ink: #92400e;
+  --color-pill-neutral-bg: #eeeeee;
+  --color-pill-neutral-ink: #3d3d3d;
+}
+
+@layer base {
+  body {
+    @apply bg-ground font-sans text-sm text-ink antialiased;
+    /* App-Screen: Ziffern behalten ihre Breite, auch wenn Werte live wechseln. */
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Panels: white sheet, 1px edge, 8px radius, no shadow. */
+  .panel {
+    @apply flex min-w-0 flex-col rounded-lg border border-border bg-surface p-6;
+  }
+  .panel-head {
+    @apply flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2;
+  }
+  .panel-title {
+    @apply text-base font-medium text-ink;
+  }
+  /* Which course pattern the panel shows: grey meta beside the title, never a pill above it. */
+  .panel-tag {
+    @apply whitespace-nowrap text-xs text-muted;
+  }
+  .panel-note {
+    @apply mt-1 text-sm text-muted;
+  }
+
+  .btn {
+    @apply inline-flex h-9 flex-none items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply h-8 px-2.5;
+  }
+  /* The one filled style: near-black, for the screen's main job (actuator commands). */
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-neutral-700 disabled:bg-active disabled:text-[#555555] disabled:opacity-100;
+  }
+  .btn-secondary {
+    @apply bg-active text-ink hover:bg-neutral-300;
+  }
+  .btn-ghost {
+    @apply border border-control bg-surface text-ink hover:bg-raised;
+  }
+
+  .input {
+    @apply h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink;
+  }
+  .label {
+    @apply text-sm font-medium text-ink;
+  }
+
+  .pill {
+    @apply inline-flex h-5 flex-none items-center whitespace-nowrap rounded px-1.5 text-xs font-medium;
+  }
+  .pill-neutral {
+    @apply bg-pill-neutral-bg text-pill-neutral-ink;
+  }
+  .pill-positive {
+    @apply bg-pill-positive-bg text-pill-positive-ink;
+  }
+  .pill-negative {
+    @apply bg-pill-negative-bg text-pill-negative-ink;
+  }
+  .pill-warning {
+    @apply bg-pill-warning-bg text-pill-warning-ink;
+  }
+
+  .error-box {
+    @apply mt-3 rounded-md bg-pill-negative-bg px-3 py-2 text-sm text-pill-negative-ink;
+  }
+  .empty-box {
+    @apply flex items-center justify-center rounded-md border border-dashed border-control px-3 py-3 text-sm text-muted;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* A live value that just changed: one short fade, nothing else moves. */
+@keyframes live-tick {
+  from {
+    background-color: #dcebdd;
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.live-tick {
+  animation: live-tick 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-tick {
+    animation: none;
+  }
+}

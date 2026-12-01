@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchAlerts, type AlertDto, type AlertSeverity } from '../../services/api'
+import { getRealtimeStatus, subscribeRealtime, subscribeStatus } from '../../services/realtime'
 
-// Phase 11: Polling statt WebSocket. Phase 12 ersetzt das durch services/realtime.ts.
+// Phase 12: WebSocket bevorzugt. Polling alle 5 s nur als Fallback, wenn der Socket down ist.
 const POLL_MS = 5000
+// Im Feed sichtbare Zeilen; der Rest hinter "View all".
+const VISIBLE = 6
 
 /**
  * Event-Feed aus der Tabelle `alerts` (neueste zuerst).
@@ -19,6 +22,8 @@ export function EventFeed() {
   const [locationInput, setLocationInput] = useState('')
   const [zoneInput, setZoneInput] = useState('')
   const [filters, setFilters] = useState({ location_id: '', zone_id: '' })
+  const [showAll, setShowAll] = useState(false)
+  const live = useSyncExternalStore(subscribeStatus, getRealtimeStatus) === 'connected'
 
   useEffect(() => {
     let active = true
@@ -36,84 +41,115 @@ export function EventFeed() {
           if (active) setLoading(false)
         })
 
-    load() // sofort laden, danach alle 5 Sekunden
+    load() // sofort laden
+
+    // Live: bei alert.created neu laden (die Filter bleiben so im Backend).
+    if (live) {
+      const unsubscribe = subscribeRealtime((event) => {
+        if (event.type === 'alert.created') load()
+      })
+      return () => {
+        active = false
+        unsubscribe()
+      }
+    }
+
+    // Fallback: Socket down -> alle 5 Sekunden pollen.
     const timer = setInterval(load, POLL_MS)
     return () => {
       active = false
       clearInterval(timer)
     }
-  }, [filters])
+  }, [filters, live])
 
   const applyFilters = () => setFilters({ location_id: locationInput.trim(), zone_id: zoneInput.trim() })
 
   return (
     <section
       id="events"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 dark:border-slate-800 dark:bg-slate-900"
+      className="panel"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Events</h2>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          Phase 11 · Observer
-        </span>
+      <div className="panel-head">
+        <h2 className="panel-title">Events</h2>
+        <span className="panel-tag">Phase 11 · Observer · Phase 12</span>
       </div>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Active alerts from <code className="text-xs">alerts</code>, newest first. Refreshes every 5 seconds.
+      <p className="panel-note">
+        {alerts.length} active alerts, newest first ·{' '}
+        {live ? 'live' : 'socket down, refreshing every 5 s'}
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-sm">
+      <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
         <input
           value={locationInput}
           onChange={(e) => setLocationInput(e.target.value)}
-          placeholder="location id (optional)"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
+          placeholder="location id"
+          aria-label="Filter by location id"
+          className="input min-w-0 flex-1 font-mono"
         />
         <input
           value={zoneInput}
           onChange={(e) => setZoneInput(e.target.value)}
-          placeholder="zone id (optional)"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
+          placeholder="zone id"
+          aria-label="Filter by zone id"
+          className="input min-w-0 flex-1 font-mono"
         />
         <button
           onClick={applyFilters}
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700"
+          className="btn btn-secondary"
         >
           Apply
         </button>
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p className="error-box">
           {error}
         </p>
       )}
 
-      <div className="mt-4 flex-1">
+      <div className="mt-3">
         {loading && alerts.length === 0 ? (
-          <p className="text-sm text-slate-400">Loading…</p>
+          <p className="text-sm text-muted">Loading…</p>
         ) : alerts.length === 0 ? (
-          <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-300 py-8 text-sm text-slate-400 dark:border-slate-700 dark:text-slate-500">
-            No alerts
-          </div>
+          <div className="empty-box">No active alerts. Moisture is inside every zone band.</div>
         ) : (
-          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-            {alerts.map((alert) => (
-              <li key={alert.id} className="flex items-start gap-3 py-2">
-                <SeverityBadge severity={alert.severity} />
-                <div className="min-w-0 flex-1">
-                  <p>{alert.message}</p>
-                  <p className="font-mono text-xs text-slate-400">
-                    {alert.event_type}
-                    {alert.device_id && ` · device ${alert.device_id.slice(0, 8)}`}
-                    {alert.zone_id ? ` · zone ${alert.zone_id.slice(0, 8)}` : ' · no zone'}
-                  </p>
-                </div>
-                <span className="whitespace-nowrap text-xs text-slate-500">
-                  {new Date(alert.created_at).toLocaleTimeString()}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-rule">
+              {(showAll ? alerts : alerts.slice(0, VISIBLE)).map((alert) => (
+                <li key={alert.id} className="flex items-start gap-3 py-2.5">
+                  <SeverityBadge severity={alert.severity} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{alert.message}</p>
+                    <p className="truncate text-xs text-muted">
+                      {alert.event_type}
+                      {alert.device_id && (
+                        <>
+                          {' · device '}
+                          <span className="font-mono">{alert.device_id.slice(0, 8)}</span>
+                        </>
+                      )}
+                      {alert.zone_id ? (
+                        <>
+                          {' · zone '}
+                          <span className="font-mono">{alert.zone_id.slice(0, 8)}</span>
+                        </>
+                      ) : (
+                        ' · no zone'
+                      )}
+                    </p>
+                  </div>
+                  <span className="num whitespace-nowrap text-xs text-muted">
+                    {new Date(alert.created_at).toLocaleTimeString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {alerts.length > VISIBLE && (
+              <button onClick={() => setShowAll((v) => !v)} className="btn btn-ghost btn-sm mt-2 w-full">
+                {showAll ? 'Show fewer' : `View all ${alerts.length}`}
+              </button>
+            )}
+          </>
         )}
       </div>
     </section>
@@ -122,13 +158,13 @@ export function EventFeed() {
 
 // Farbe nach Schweregrad: critical rot, warning gelb, info grau.
 const SEVERITY_STYLES: Record<AlertSeverity, string> = {
-  critical: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  warning: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  info: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  critical: 'pill-negative',
+  warning: 'pill-warning',
+  info: 'pill-neutral',
 }
 
 function SeverityBadge({ severity }: { severity: AlertSeverity }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SEVERITY_STYLES[severity]}`}>{severity}</span>
+    <span className={`pill mt-0.5 ${SEVERITY_STYLES[severity]}`}>{severity}</span>
   )
 }

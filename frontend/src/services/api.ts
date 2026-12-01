@@ -3,7 +3,10 @@ export interface HealthResponse {
   db: 'ok' | 'fail';
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+// Phase 12: eine Basis-URL (Host) und genau ein REST-Praefix. Alle Feature-Routen
+// liegen unter /api; nur /health bleibt ohne Praefix. realtime.ts leitet daraus ws(s):// ab.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API = `${API_BASE_URL}/api`;
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const response = await fetch(`${API_BASE_URL}/health`);
@@ -22,7 +25,7 @@ export interface SensorDto {
 }
 
 export async function fetchSensors(): Promise<SensorDto[]> {
-  const response = await fetch(`${API_BASE_URL}/api/sensors`);
+  const response = await fetch(`${API}/sensors`);
   if (!response.ok) {
     throw new Error('Failed to load sensors');
   }
@@ -33,7 +36,7 @@ export async function createSensor(
   type: string,
   displayName?: string,
 ): Promise<SensorDto> {
-  const response = await fetch(`${API_BASE_URL}/api/sensors`, {
+  const response = await fetch(`${API}/sensors`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type, display_name: displayName ?? null }),
@@ -70,7 +73,7 @@ export async function fetchDevices(filters: {
   if (filters.role) params.set('role', filters.role);
   const query = params.toString();
   const response = await fetch(
-    `${API_BASE_URL}/api/devices${query ? `?${query}` : ''}`,
+    `${API}/devices${query ? `?${query}` : ''}`,
   );
   if (!response.ok) {
     throw new Error('Failed to load devices');
@@ -83,7 +86,7 @@ export async function provisionDeviceFamily(
   family: DeviceFamily,
 ): Promise<DeviceDto[]> {
   const response = await fetch(
-    `${API_BASE_URL}/api/devices/provision?family=${encodeURIComponent(family)}`,
+    `${API}/devices/provision?family=${encodeURIComponent(family)}`,
     { method: 'POST' },
   );
   if (!response.ok) {
@@ -102,7 +105,7 @@ export async function transitionActuator(
   target: ActuatorState,
 ): Promise<DeviceDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/devices/${encodeURIComponent(deviceId)}/transition`,
+    `${API}/devices/${encodeURIComponent(deviceId)}/transition`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -168,7 +171,7 @@ async function readErrorDetail(response: Response, fallback: string): Promise<st
 export async function createLocationConfig(
   request: BuildLocationConfigRequest,
 ): Promise<LocationConfigDto> {
-  const response = await fetch(`${API_BASE_URL}/api/locations/config`, {
+  const response = await fetch(`${API}/locations/config`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
@@ -183,7 +186,7 @@ export async function fetchLocationConfig(
   locationId: string,
 ): Promise<LocationConfigDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/config`,
+    `${API}/locations/${encodeURIComponent(locationId)}/config`,
   );
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load location config'));
@@ -204,7 +207,7 @@ export interface ReadingDto {
 
 export async function readSensor(sensorId: string): Promise<ReadingDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/sensors/${encodeURIComponent(sensorId)}/read`,
+    `${API}/sensors/${encodeURIComponent(sensorId)}/read`,
     { method: 'POST' },
   );
   if (!response.ok) {
@@ -216,7 +219,7 @@ export async function readSensor(sensorId: string): Promise<ReadingDto> {
 // Neuester gespeicherter Wert aus der DB, oder null wenn noch nie gelesen wurde.
 export async function fetchLatestReading(sensorId: string): Promise<ReadingDto | null> {
   const response = await fetch(
-    `${API_BASE_URL}/api/sensors/${encodeURIComponent(sensorId)}/readings?limit=1`,
+    `${API}/sensors/${encodeURIComponent(sensorId)}/readings?limit=1`,
   );
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load readings'));
@@ -242,7 +245,7 @@ export interface RecommendationDto {
 
 // Die Keys kommen vom Backend: eine dritte Strategie braucht keine Frontend-Aenderung.
 export async function fetchStrategyKeys(): Promise<string[]> {
-  const response = await fetch(`${API_BASE_URL}/api/automation/strategies`);
+  const response = await fetch(`${API}/automation/strategies`);
   if (!response.ok) {
     throw new Error('Failed to load strategies');
   }
@@ -251,7 +254,7 @@ export async function fetchStrategyKeys(): Promise<string[]> {
 
 export async function fetchAutomationRule(locationId: string): Promise<AutomationRuleDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/automation`,
+    `${API}/locations/${encodeURIComponent(locationId)}/automation`,
   );
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load automation'));
@@ -264,7 +267,7 @@ export async function saveStrategy(
   strategyKey: string,
 ): Promise<AutomationRuleDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/automation`,
+    `${API}/locations/${encodeURIComponent(locationId)}/automation`,
     {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -280,7 +283,7 @@ export async function saveStrategy(
 // Evaluate schickt keinen Key mit: das Backend nutzt immer den gespeicherten.
 export async function evaluateAutomation(locationId: string): Promise<RecommendationDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/automation/evaluate`,
+    `${API}/locations/${encodeURIComponent(locationId)}/automation/evaluate`,
     { method: 'POST' },
   );
   if (!response.ok) {
@@ -291,7 +294,7 @@ export async function evaluateAutomation(locationId: string): Promise<Recommenda
 
 export async function linkSensorToLocation(locationId: string, sensorId: string): Promise<void> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/sensors/${encodeURIComponent(sensorId)}`,
+    `${API}/locations/${encodeURIComponent(locationId)}/sensors/${encodeURIComponent(sensorId)}`,
     { method: 'PUT' },
   );
   if (!response.ok) {
@@ -315,7 +318,7 @@ export interface LocationOverviewDto {
 
 export async function fetchOverview(locationId: string): Promise<LocationOverviewDto> {
   const response = await fetch(
-    `${API_BASE_URL}/api/locations/${encodeURIComponent(locationId)}/overview`,
+    `${API}/locations/${encodeURIComponent(locationId)}/overview`,
   );
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load overview'));
@@ -336,7 +339,7 @@ export interface ExecutionDto {
 }
 
 export async function fetchExecutions(limit = 20): Promise<ExecutionDto[]> {
-  const response = await fetch(`${API_BASE_URL}/api/actuators/executions?limit=${limit}`);
+  const response = await fetch(`${API}/actuators/executions?limit=${limit}`);
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load executions'));
   }
@@ -369,7 +372,7 @@ export async function submitCommand(
   deviceId: string,
   payload: Record<string, unknown> = {},
 ): Promise<CommandResultDto> {
-  const response = await fetch(`${API_BASE_URL}/api/commands`, {
+  const response = await fetch(`${API}/commands`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ command_type: commandType, device_id: deviceId, payload }),
@@ -381,7 +384,7 @@ export async function submitCommand(
 }
 
 export async function fetchCommands(limit = 50): Promise<CommandLogDto[]> {
-  const response = await fetch(`${API_BASE_URL}/api/commands?limit=${limit}`);
+  const response = await fetch(`${API}/commands?limit=${limit}`);
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load command history'));
   }
@@ -414,7 +417,7 @@ export async function fetchAlerts(filters: {
   const params = new URLSearchParams({ status: 'active', limit: String(filters.limit ?? 50) });
   if (filters.location_id) params.set('location_id', filters.location_id);
   if (filters.zone_id) params.set('zone_id', filters.zone_id);
-  const response = await fetch(`${API_BASE_URL}/api/alerts?${params}`);
+  const response = await fetch(`${API}/alerts?${params}`);
   if (!response.ok) {
     throw new Error(await readErrorDetail(response, 'Failed to load alerts'));
   }

@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -38,6 +39,16 @@ class ReadingRepository:
         )
         rows = self._db.execute(stmt).scalars().all()
         return [self._to_reading(row) for row in rows]
+
+    def latest_recorded_at(self, device_id: UUID) -> datetime | None:
+        """Zeitpunkt des neuesten Messwerts (Phase 12, Sampler). Nutzt denselben Index."""
+        stmt = (
+            select(ReadingRow.recorded_at)
+            .where(ReadingRow.device_id == device_id)
+            .order_by(ReadingRow.recorded_at.desc())
+            .limit(1)
+        )
+        return self._db.execute(stmt).scalar_one_or_none()
 
     def latest_value_for_location(self, location_id: UUID, device_type: str) -> float | None:
 

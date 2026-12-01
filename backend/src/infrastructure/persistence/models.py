@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -91,6 +92,18 @@ class DeviceRow(Base):
     # Default true, damit bestehende Geraete weiter Events ausloesen.
     tracking_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
+    )
+
+    # Phase 12: Transport der Messwerte. "simulation" liest der SimulationSampler,
+    # "http" postet selbst (Device-HTTP), "mqtt" kommt ueber den Broker.
+    protocol: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default=text("'simulation'")
+    )
+
+    # Phase 12: Abstand zwischen zwei Messungen. GET .../sampling liefert genau
+    # diese Spalte und tracking_enabled.
+    sampling_interval_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("60")
     )
 
     # Phase 8: Zustand des Aktuators (Sensoren haben keine Zeile).
@@ -412,6 +425,9 @@ class AlertRow(Base):
     __table_args__ = (
         # Der Feed liest "neueste zuerst".
         Index("ix_alerts_created_at", "created_at"),
+        # Phase 12: Feed gefiltert nach Standort bzw. nach Status, jeweils neueste zuerst.
+        Index("ix_alerts_location_id_created_at", "location_id", "created_at"),
+        Index("ix_alerts_status_created_at", "status", "created_at"),
     )
 
 

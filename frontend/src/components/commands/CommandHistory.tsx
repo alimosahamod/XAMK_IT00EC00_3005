@@ -13,6 +13,9 @@ import {
  * Zeigt jeden Versuch: success, failed (Policy/Adapter) und rejected (State-Guard).
  * `reloadKey` kommt vom Dashboard und steigt nach jedem gesendeten Befehl.
  */
+// Uebersicht: nur die neuesten Versuche (die API liefert bis zu 200).
+const ROWS = 10
+
 export function CommandHistory({ reloadKey }: { reloadKey: number }) {
   const [commands, setCommands] = useState<CommandLogDto[]>([])
   const [actuators, setActuators] = useState<DeviceDto[]>([])
@@ -22,7 +25,7 @@ export function CommandHistory({ reloadKey }: { reloadKey: number }) {
 
   useEffect(() => {
     let active = true
-    Promise.all([fetchCommands(50), fetchDevices({ role: 'actuator' })])
+    Promise.all([fetchCommands(ROWS), fetchDevices({ role: 'actuator' })])
       .then(([rows, devices]) => {
         if (!active) return
         setError(null)
@@ -46,67 +49,60 @@ export function CommandHistory({ reloadKey }: { reloadKey: number }) {
   return (
     <section
       id="command-history"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 dark:border-slate-800 dark:bg-slate-900"
+      className="panel"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Command history</h2>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setLocalKey((key) => key + 1)}
-            className="rounded-lg border border-slate-300 px-2.5 py-0.5 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            Refresh
-          </button>
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            Phase 10 · Command
-          </span>
+      <div className="panel-head">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 className="panel-title">Command history</h2>
+          <span className="panel-tag">Phase 10 · Command</span>
         </div>
+        <button onClick={() => setLocalKey((key) => key + 1)} className="btn btn-ghost btn-sm">
+          Refresh
+        </button>
       </div>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Every command attempt from <code className="text-xs">command_log</code>, newest first. Rejected ones did not change the actuator.
+      <p className="panel-note">
+        {ROWS} newest attempts from command_log · a rejected command left the actuator unchanged
       </p>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p className="error-box">
           {error}
         </p>
       )}
 
-      <div className="mt-4 flex-1 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto">
         {loading && commands.length === 0 ? (
-          <p className="text-sm text-slate-400">Loading…</p>
+          <p className="text-sm text-muted">Loading…</p>
         ) : commands.length === 0 ? (
-          <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-300 py-8 text-sm text-slate-400 dark:border-slate-700 dark:text-slate-500">
-            No commands yet
-          </div>
+          <div className="empty-box">No commands yet. Start a pump or set a light level under Controls.</div>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500">
+            <thead className="border-b border-border text-xs text-muted">
               <tr>
-                <th className="py-1 pr-3 font-medium">Time</th>
-                <th className="py-1 pr-3 font-medium">Device</th>
-                <th className="py-1 pr-3 font-medium">Command</th>
-                <th className="py-1 pr-3 font-medium">Status</th>
-                <th className="py-1 font-medium">Message</th>
+                <th className="py-2 pr-3 font-normal">Time</th>
+                <th className="py-2 pr-3 font-normal">Device</th>
+                <th className="py-2 pr-3 font-normal">Command</th>
+                <th className="py-2 pr-3 font-normal">Status</th>
+                <th className="py-2 font-normal">Message</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-rule">
               {commands.map((row) => (
                 <tr key={row.id}>
-                  <td className="whitespace-nowrap py-1.5 pr-3 text-slate-500">
+                  <td className="num whitespace-nowrap py-2.5 pr-3 text-muted">
                     {new Date(row.created_at).toLocaleTimeString()}
                   </td>
-                  <td className="py-1.5 pr-3">{nameOf(row.device_id)}</td>
-                  <td className="py-1.5 pr-3 font-mono text-xs">
+                  <td className="py-2.5 pr-3">{nameOf(row.device_id)}</td>
+                  <td className="py-2.5 pr-3 text-muted">
                     {row.command_type}
                     {Object.keys(row.payload).length > 0 && (
-                      <span className="text-slate-400"> {JSON.stringify(row.payload)}</span>
+                      <span className="text-muted"> {JSON.stringify(row.payload)}</span>
                     )}
                   </td>
-                  <td className="py-1.5 pr-3">
+                  <td className="py-2.5 pr-3">
                     <CommandStatusBadge status={row.status} />
                   </td>
-                  <td className="py-1.5 text-slate-500">{row.error_message ?? '—'}</td>
+                  <td className="py-2.5 text-muted">{row.error_message ?? '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -118,11 +114,11 @@ export function CommandHistory({ reloadKey }: { reloadKey: number }) {
 }
 
 const STATUS_STYLES: Record<CommandStatus, string> = {
-  success: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-  failed: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  rejected: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  success: 'pill-positive',
+  failed: 'pill-negative',
+  rejected: 'pill-warning',
 }
 
 export function CommandStatusBadge({ status }: { status: CommandStatus }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status]}`}>{status}</span>
+  return <span className={`pill ${STATUS_STYLES[status]}`}>{status}</span>
 }

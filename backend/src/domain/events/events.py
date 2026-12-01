@@ -63,3 +63,23 @@ class ActuatorStateChanged:
     location_id: UUID | None
     zone_id: UUID | None
     state: str  # neuer Zustand, z.B. "running" oder "error"
+
+
+@dataclass(frozen=True)
+class AlertCreated:
+    """Ein Alarm wurde in `alerts` gespeichert (Phase 12, fuer den Dashboard-WebSocket).
+
+    Veroeffentlicht vom AlertPersistenceSubscriber NACH dem Insert. So muss der
+    WebSocket nie selbst in `alerts` schreiben.
+    """
+
+    event_type: ClassVar[str] = "alert.created"
+
+    id: UUID
+    severity: str
+    message: str
+    alert_type: str  # event_type der Alarmzeile, z.B. "threshold.crossed"
+    device_id: UUID | None
+    location_id: UUID | None
+    zone_id: UUID | None
+    created_at: datetime

@@ -18,4 +18,7 @@ class Device:
     location_id: UUID | None = None
     zone_id: UUID | None = None
     tracking_enabled: bool = True
+    # Phase 12: wie Messwerte ankommen ("simulation" | "http" | "mqtt") und wie oft.
+    protocol: str = "simulation"
+    sampling_interval_seconds: int = 60
     #created_at: str  #Zeitstempel

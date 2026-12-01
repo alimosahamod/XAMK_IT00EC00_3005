@@ -106,50 +106,42 @@ export function LocationConfigWizard() {
   return (
     <section
       id="configuration"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:col-span-2"
+      className="panel"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Configuration</h2>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          Phase 4 · Builder
-        </span>
+      <div className="panel-head">
+        <h2 className="panel-title">Configuration</h2>
+        <span className="panel-tag">Phase 4 · Builder</span>
       </div>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Build a location with one or more zones. The server validates the whole
-        configuration before anything is stored.
-      </p>
+      <p className="panel-note">A location with one or more zones and their moisture band, validated as a whole before it is stored.</p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Location name</span>
+        <label className="flex flex-col gap-2">
+          <span className="label">Location name</span>
           <input
             value={locationName}
             onChange={(e) => setLocationName(e.target.value)}
             placeholder="Lab Site A"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+            className="input"
           />
         </label>
 
         <div className="flex flex-col gap-3">
           {zones.map((zone, index) => (
-            <div
-              key={index}
-              className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"
-            >
+            <div key={index} className="rounded-md bg-raised/60 p-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Zone {index + 1}</span>
+                <span className="font-medium">Zone {index + 1}</span>
                 {zones.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeZone(index)}
-                    className="text-xs font-medium text-slate-500 hover:text-red-600"
+                    className="text-sm text-muted hover:text-negative"
                   >
                     Remove
                   </button>
                 )}
               </div>
 
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field
                   label="Zone name"
                   value={zone.name}
@@ -183,14 +175,14 @@ export function LocationConfigWizard() {
           <button
             type="button"
             onClick={addZone}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="btn btn-ghost"
           >
             Add zone
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="btn btn-secondary"
           >
             {saving ? 'Saving…' : 'Save configuration'}
           </button>
@@ -198,7 +190,7 @@ export function LocationConfigWizard() {
       </form>
 
       {fieldErrors.length > 0 && (
-        <ul className="mt-3 list-disc space-y-1 rounded-lg bg-amber-50 px-6 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <ul className="mt-3 list-disc space-y-1 rounded-md border border-[#fde68a] bg-pill-warning-bg px-6 py-2 text-sm text-pill-warning-ink">
           {fieldErrors.map((message) => (
             <li key={message}>{message}</li>
           ))}
@@ -206,7 +198,7 @@ export function LocationConfigWizard() {
       )}
 
       {apiError && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p className="error-box">
           {apiError}
         </p>
       )}
@@ -218,22 +210,18 @@ export function LocationConfigWizard() {
 
 function SavedConfig({ config }: { config: LocationConfigDto }) {
   return (
-    <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
-      <p className="font-medium text-emerald-800 dark:text-emerald-200">
-        Saved “{config.location.name}”
+    <div className="mt-4 rounded-md bg-raised/60 p-3">
+      <p className="font-medium">Saved “{config.location.name}”</p>
+      <p className="mt-1 text-sm text-muted">
+        location id <span className="select-all font-mono text-ink">{config.location.id}</span>
       </p>
-      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-        location id: <code>{config.location.id}</code>
-      </p>
-      <ul className="mt-2 space-y-1">
+      <ul className="mt-2 divide-y divide-rule">
         {config.zones.map((zone) => (
-          <li
-            key={zone.id}
-            className="rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs dark:border-emerald-900 dark:bg-slate-900"
-          >
-            <span className="font-medium">{zone.name}</span>{' '}
-            {zone.moisture_threshold_low} – {zone.moisture_threshold_high}
-            <span className="block text-slate-500">location_id: {zone.location_id}</span>
+          <li key={zone.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="font-medium">{zone.name}</span>
+            <span className="num text-muted">
+              {zone.moisture_threshold_low} – {zone.moisture_threshold_high} vwc
+            </span>
           </li>
         ))}
       </ul>
@@ -251,15 +239,15 @@ interface FieldProps {
 
 function Field({ label, value, onChange, placeholder, type = 'text' }: FieldProps) {
   return (
-    <label className="flex flex-col gap-1 text-xs">
-      <span className="font-medium text-slate-600 dark:text-slate-300">{label}</span>
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm text-muted">{label}</span>
       <input
         type={type}
         step={type === 'number' ? '0.01' : undefined}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
+        className="input"
       />
     </label>
   )

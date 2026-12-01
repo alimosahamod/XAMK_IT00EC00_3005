@@ -18,6 +18,7 @@ dependencies = [
     "alembic",
     "pydantic-settings",
     "scalar-fastapi",
+    "paho-mqtt>=2",
 ]
 
 # Zusätzliche Entwicklertools für Schritt 7 (Tests & Linting)
